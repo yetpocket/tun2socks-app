@@ -1,0 +1,171 @@
+name: Build Tun2Socks App
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+    paths:
+      - 'core/**'
+      - 'src/**'
+      - 'scripts/**'
+      - 'assets/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'README.md'
+      - '.gitignore'
+      - '.github/workflows/build-tun2socks-app.yml'
+  pull_request:
+    paths:
+      - 'core/**'
+      - 'src/**'
+      - 'scripts/**'
+      - 'assets/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'README.md'
+      - '.gitignore'
+      - '.github/workflows/build-tun2socks-app.yml'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: build-tun2socks-app-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'release' && !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+jobs:
+  test-core:
+    name: Test Go Core & Lint JS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+          cache-dependency-path: core/go.sum
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Vet Go core across platforms
+        working-directory: core
+        run: |
+          CGO_ENABLED=0 GOOS=linux   GOARCH=amd64 go vet ./...
+          CGO_ENABLED=0 GOOS=darwin  GOARCH=arm64 go vet ./...
+          CGO_ENABLED=0 GOOS=darwin  GOARCH=amd64 go vet ./...
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go vet ./...
+          CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go vet ./...
+
+      - name: Run Go core tests
+        working-directory: core
+        run: go test -race -v ./...
+
+      - name: Check Electron JS syntax
+        working-directory: .
+        run: |
+          node --check src/main.js
+          node --check src/preload.js
+          node --check src/renderer/app.js
+          node --check scripts/build-core.js
+          node --check scripts/fetch-wintun.js
+
+  build:
+    name: Build ${{ matrix.label }}
+    needs: test-core
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS arm64
+            os: macos-latest
+            dist_script: dist:mac:arm64
+            artifact: tun2socks-app-macos-arm64
+          - label: macOS x64
+            os: macos-latest
+            dist_script: dist:mac:x64
+            artifact: tun2socks-app-macos-x64
+          - label: Windows x64
+            os: windows-latest
+            dist_script: dist:win:x64
+            artifact: tun2socks-app-windows-x64
+          - label: Windows arm64
+            os: windows-latest
+            dist_script: dist:win:arm64
+            artifact: tun2socks-app-windows-arm64
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+          cache-dependency-path: core/go.sum
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Node dependencies
+        working-directory: .
+        run: npm install --no-audit --no-fund
+
+      - name: Build Go core and package Electron app
+        working-directory: .
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npm run ${{ matrix.dist_script }} -- --publish never
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  upload-release:
+    name: Publish Installers to GitHub Release
+    if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create Release (if missing) & upload assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || github.ref_name }}
+        run: |
+          ls -lh artifacts/
+          if ! gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "$TAG" --generate-notes --repo "${{ github.repository }}" || true
+          fi
+          for i in 1 2 3 4 5; do
+            if gh release upload "$TAG" artifacts/* --clobber --repo "${{ github.repository }}"; then
+              exit 0
+            fi
+            sleep 3
+          done
+          exit 1

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tun2Socks</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="logo-dot" id="headerDot"></div>
+        <div>
+          <h1>Tun2Socks</h1>
+          <span class="subtitle" id="headerSub">全局流量透明代理 · Powered by tun2socks</span>
+        </div>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="proxy" type="button">代理</button>
+        <button class="tab" data-tab="logs" type="button">日志</button>
+      </nav>
+    </header>
+
+    <div class="toast hidden" id="toast"></div>
+
+    <!-- Tab 1: Proxy Control -->
+    <main class="panel active" id="panel-proxy">
+      <section class="hero">
+        <button class="power-btn" id="toggleBtn" type="button" aria-label="开启或关闭全局代理">
+          <svg class="power-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M12 2v9" />
+            <path d="M6.4 6.4a8 8 0 1 0 11.2 0" />
+          </svg>
+        </button>
+        <div class="status-title" id="statusTitle">未开启</div>
+        <div class="status-meta" id="statusMeta">填写 SOCKS5 地址后点击按钮接管本机流量</div>
+      </section>
+
+      <section class="card">
+        <div class="row-between">
+          <label class="label mb-0" for="proxyInput">SOCKS5 地址</label>
+          <button class="btn-link" id="testProxyBtn" type="button">测试连通性</button>
+        </div>
+        <input
+          id="proxyInput"
+          class="input input-lg"
+          type="text"
+          placeholder="例如 192.168.43.1:7890 或 socks5://host:port"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <div class="recent-row hidden" id="recentRow"></div>
+
+        <details class="advanced mt-12" id="advancedSection">
+          <summary class="advanced-summary">高级选项（DNS / 认证 / IPv6）</summary>
+          <div class="advanced-body">
+            <div class="grid-2 mt-8">
+              <div>
+                <label class="label" for="usernameInput">用户名（可选）</label>
+                <input id="usernameInput" class="input" type="text" placeholder="留空表示无认证" autocomplete="off" />
+              </div>
+              <div>
+                <label class="label" for="passwordInput">密码（可选）</label>
+                <input id="passwordInput" class="input" type="password" placeholder="可选" autocomplete="off" />
+              </div>
+            </div>
+
+            <div class="grid-2 mt-8">
+              <div>
+                <label class="label" for="dnsInput">DNS 服务器</label>
+                <input id="dnsInput" class="input" type="text" placeholder="8.8.8.8, 1.1.1.1（留空不修改）" autocomplete="off" />
+              </div>
+              <div>
+                <label class="label" for="mtuInput">TUN MTU</label>
+                <input id="mtuInput" class="input" type="number" min="576" max="65535" value="1500" />
+              </div>
+            </div>
+
+            <label class="checkbox-row mt-8">
+              <input id="ipv6Checkbox" type="checkbox" />
+              <span>同时接管 IPv6 全局流量（默认仅接管 IPv4）</span>
+            </label>
+          </div>
+        </details>
+      </section>
+
+      <section class="card stats-card">
+        <div class="stats-grid">
+          <div class="stat">
+            <span class="stat-k">上传速度 / 累计</span>
+            <span class="stat-v" id="statUp">0 B/s · 0 B</span>
+          </div>
+          <div class="stat">
+            <span class="stat-k">下载速度 / 累计</span>
+            <span class="stat-v" id="statDown">0 B/s · 0 B</span>
+          </div>
+          <div class="stat">
+            <span class="stat-k">虚拟网卡 / 物理出口</span>
+            <span class="stat-v" id="statIface">-</span>
+          </div>
+          <div class="stat">
+            <span class="stat-k">连接数 / 时长</span>
+            <span class="stat-v" id="statConn">0 · -</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Tab 2: Logs -->
+    <main class="panel" id="panel-logs">
+      <section class="card logs-card">
+        <div class="row-between">
+          <div class="section-title mb-0">运行日志</div>
+          <div class="inline-actions">
+            <button class="btn-link" id="copyLogsBtn" type="button">复制</button>
+            <button class="btn-link" id="clearLogsBtn" type="button">清空</button>
+          </div>
+        </div>
+        <pre class="logs-box" id="logsBox"></pre>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

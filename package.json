@@ -1,0 +1,88 @@
+{
+  "name": "tun2socks-app",
+  "version": "1.0.0",
+  "description": "Tun2Socks — Standalone cross-platform SOCKS5-to-TUN driver powered by xjasonlyu/tun2socks",
+  "homepage": "https://github.com/taikulawo/tun2socks-app#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/taikulawo/tun2socks-app.git"
+  },
+  "author": "taikulawo",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "fetch:wintun": "node scripts/fetch-wintun.js",
+    "build:core": "node scripts/build-core.js",
+    "build:core:mac-arm64": "node scripts/build-core.js --os darwin --arch arm64",
+    "build:core:mac-x64": "node scripts/build-core.js --os darwin --arch amd64",
+    "build:core:win-x64": "node scripts/build-core.js --os windows --arch amd64",
+    "build:core:win-arm64": "node scripts/build-core.js --os windows --arch arm64",
+    "test:core": "cd core && go test -v ./...",
+    "start": "electron .",
+    "dev": "npm run build:core && electron .",
+    "dist:mac:arm64": "npm run build:core:mac-arm64 && electron-builder --mac --arm64",
+    "dist:mac:x64": "npm run build:core:mac-x64 && electron-builder --mac --x64",
+    "dist:win:x64": "npm run build:core:win-x64 && electron-builder --win --x64",
+    "dist:win:arm64": "npm run build:core:win-arm64 && electron-builder --win --arm64"
+  },
+  "build": {
+    "appId": "com.tun2socks.app",
+    "productName": "Tun2Socks",
+    "artifactName": "tun2socks-app-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "bin",
+        "to": "bin",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.utilities",
+      "icon": "assets/icon.png",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "win": {
+      "icon": "assets/icon.png",
+      "requestedExecutionLevel": "asInvoker",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "artifactName": "tun2socks-app-${version}-win-${arch}-setup.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "portable": {
+      "artifactName": "tun2socks-app-${version}-win-${arch}-portable.${ext}"
+    },
+    "linux": {
+      "executableName": "tun2socks-app",
+      "category": "Network",
+      "icon": "assets/icon.png",
+      "target": [
+        "tar.gz"
+      ]
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0"
+  }
+}
